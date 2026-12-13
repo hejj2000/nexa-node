@@ -11,7 +11,7 @@ permissions:
   pull-requests: write
 jobs:
   deploy:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ github.event.client_payload.ref || github.ref }}" }
@@ -54,7 +54,7 @@ jobs:
           docker buildx build --provenance=false --sbom=false --output type=docker,dest=/tmp/img.tar --secret id=ncenv,src="$RUNNER_TEMP/nc.env" "${ARGS[@]}" -t nexacloud-app:build -f "$DF" .
           CFG=$(jq -cn --argjson n "$(cat nexacloud.json 2>/dev/null || echo null)" --argjson v "$(cat vercel.json 2>/dev/null || echo null)" '{nexacloud:$n,vercel:$v}' | base64 -w0)
           OIDC=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://app.nexaclouds.online" | jq -r .value)
-          res=$(curl --retry 8 --retry-all-errors --retry-delay 30 --fail-with-body -sS -X POST "https://app.nexaclouds.online/api/deploy/nexa-node-hj/server?image=1" -H "Authorization: Bearer $OIDC")
+          res=$(curl --fail-with-body -sS -X POST "https://app.nexaclouds.online/api/deploy/nexa-node-hj/server?image=1" -H "Authorization: Bearer $OIDC")
           id=$(echo "$res" | jq -r .deploymentId)
           echo "Sending the image to NexaCloud (deployment $id)"
           gzip -1 -c /tmp/img.tar > /tmp/img.tar.gz; curl --fail-with-body -sS -X POST -T /tmp/img.tar.gz "$(echo "$res" | jq -r .uploadUrl)" -H "x-nc-deployment: $id" -H "x-nc-ticket: $(echo "$res" | jq -r .ticket)" -H "x-nc-config: $CFG" -H "content-type: application/gzip"
